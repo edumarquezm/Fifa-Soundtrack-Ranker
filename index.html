@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIFA Soundtrack Ranker</title>
+    <style>
+
+        /* CSS */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1, h2 {
+            font-weight: 600;
+        }
+
+        p {
+            color: #b3b3b3;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                flex-direction: row;
+                justify-content: space-around;
+                align-items: flex-start;
+            }
+        }
+
+        .list-container {
+            width: 90%;
+            max-width: 500px;
+        }
+
+        /* Song pool */
+        #song-pool, #top-ten-list {
+            width: 100%;
+            min-height: 400px;
+            background-color: #181818;
+            border: 1px solid #282828;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            margin-top: 15px;
+        }
+
+        /* Song pool scroll */
+        #song-pool {
+            overflow-y: auto;
+            max-height: 60vh;
+        }
+
+        .song, .top-song {
+            display: flex;
+            align-items: center;
+            background-color: #282828;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 8px;
+            text-align: left;
+            transition: background-color 0.2s;
+            cursor: grab;
+        }
+
+            .song:hover, .top-song:hover {
+                background-color: #383838;
+            }
+
+        .dragging {
+            opacity: 0.4;
+        }
+
+        .song-img {
+            width: 50px;
+            height: 50px;
+            margin-right: 15px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .song-info {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-grow: 1;
+        }
+
+        .song-title {
+            font-weight: 600;
+            font-size: 1em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .song-artist {
+            font-size: 0.9em;
+            color: #b3b3b3;
+        }
+
+        .top-song .rank {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #b3b3b3;
+            margin-right: 15px;
+            width: 25px;
+            text-align: center;
+        }
+
+        .message {
+            display: none;
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #1DB954;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 1000;
+            font-size: 1em;
+        }
+
+        .feature-bar {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #playlist-select {
+            flex-grow: 1;
+            padding: 10px 15px;
+            border-radius: 20px;
+            border: 1px solid #535353;
+            background-color: #282828;
+            color: white;
+            font-size: 1em;
+        }
+
+        .play-btn, .add-btn, .remove-btn {
+            background-color: transparent;
+            border: 1px solid #fff;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2em;
+            line-height: 1;
+            margin-left: 10px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .play-btn.playing {
+                border-color: #1DB954;
+                color: #1DB954;
+            }
+
+            .play-btn:disabled {
+                opacity: 0.3;
+                cursor: not-allowed;
+            }
+
+        .add-btn {
+            border-color: #1DB954;
+            color: #1DB954;
+        }
+
+        .remove-btn {
+            border-color: #e22134;
+            color: #e22134;
+        }
+
+
+        #remove-zone {
+            display: none;
+            margin-top: 20px;
+            padding: 30px;
+            border: 2px dashed #e22134;
+            border-radius: 8px;
+            color: #e22134;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+
+            #remove-zone.visible {
+                display: block;
+            }
+
+            #remove-zone.drag-over-remove {
+                background-color: rgba(226, 33, 52, 0.2);
+                border-style: solid;
+            }
+
+        footer {
+            margin-top: 40px;
+            padding: 20px;
+            border-top: 1px solid #282828;
+        }
+
+        .copyright-text {
+            font-size: 1.2em;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <h1>FIFA Soundtrack Ranker</h1>
+    <p>Select any song from the FIFA games, listen to the preview (if available), and add your favorites to create your Top 10 list!</p>
+    <audio id="audio-player"></audio>
+
+    <div class="container">
+        <div class="list-container">
+            <div class="feature-bar">
+                <select id="playlist-select"></select>
+            </div>
+            <div id="song-pool">
+                <h2>Song Pool</h2>
+                <p>Select a playlist to begin.</p>
+            </div>
+        </div>
+
+        <div class="list-container">
+            <div id="top-ten-list">
+                <h2>Your Top 10</h2>
+            </div>
+            <div id="remove-zone">
+                🗑️ Drag here to remove
+            </div>
+        </div>
+    </div>
+
+    <div id="message-box" class="message"></div>
+
+    <!-- Footer note with credits -->
+
+    <footer>
+        <p class="copyright-text">Website created by Eduardo M.<br />All music rights reserved to the respective labels and artists. Music data provided by Deezer. Not affiliated with EA Sports.<br />Questions? Send me a message on Reddit: -eemm-</p>
+    </footer>
+
+    <!-- Js -->
+
+    <script>
+        let currentPlayButton = null;
+
+        const songPool = document.getElementById('song-pool');
+        const topTenList = document.getElementById('top-ten-list');
+        const playlistSelect = document.getElementById('playlist-select');
+        const audioPlayer = document.getElementById('audio-player');
+        const removeZone = document.getElementById('remove-zone');
+
+        const fifaPlaylists = {
+            "Select a FIFA Soundtrack...": "",
+            "EAFC 25": "13094184363",
+            "EAFC 24": "11777252801",
+            "FIFA 23": "10743870382",
+            "FIFA 22": "9485110942",
+            "FIFA 21": "8161383662",
+            "FIFA 20": "6523295784",
+            "FIFA 19": "1362218795",
+            "FIFA 18": "3577824622",
+            "FIFA 17": "2297852162",
+            "FIFA 16": "1371578287",
+            "FIFA 15": "1371578147",
+            "FIFA 14": "1371577467",
+            "FIFA 13": "6154845124",
+            "FIFA 12": "1328788397",
+            "FIFA 11": "11384110284",
+            "FIFA 10": "6677028284",
+            "FIFA 09": "8954771082",
+            "FIFA 08": "7244643224",
+            "FIFA 07": "10873919142",
+            "FIFA 06": "6677234084",
+            "FIFA 05": "3778827582",
+            "FIFA 04": "11164066384",
+            "FIFA 03": "11649243184",
+            "FIFA 02": "9938039122",
+            "FIFA 01": "9937983062",
+            "FIFA 2000": "11272309764",
+            "FIFA 99": "9035979302",
+            "FIFA 98": "12903788483",
+            "FIFA Street (2012)": "5784577022",
+            "FIFA Street 3": "13956749701",
+            "FIFA Street 2": "8589839122",
+            "FIFA Street (2005)": "4106996106"
+        };
+
+        const fetchDeezerPlaylist = async (playlistId) => {
+            if (!playlistId) return [];
+            const proxyUrl = 'https://corsproxy.io/?';
+            const apiUrl = `${proxyUrl}https://api.deezer.com/playlist/${playlistId}/tracks&limit=100`;
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const data = await response.json();
+                return data.data;
+            } catch (error) {
+                console.error("Error fetching Deezer playlist:", error);
+                showMessage("Could not fetch playlist. The proxy may be busy, please try again.");
+                return [];
+            }
+        };
+
+        const displaySongs = (songs) => {
+            songPool.innerHTML = '<h2>Song Pool</h2>';
+            if (!songs || songs.length === 0) {
+                songPool.innerHTML += '<p>No songs found for this playlist.</p>';
+                return;
+            }
+            songs.forEach(song => {
+                const songElement = document.createElement('div');
+                songElement.className = 'song';
+                songElement.draggable = true;
+
+                const songData = {
+                    songId: song.id,
+                    title: song.title,
+                    artist: song.artist.name,
+                    imageUrl: song.album.cover_medium,
+                    previewUrl: song.preview
+                };
+
+                Object.keys(songData).forEach(key => {
+                    songElement.dataset[key] = songData[key];
+                });
+
+                songElement.innerHTML = `
+                                <img src="${songData.imageUrl}" alt="Album art for ${songData.title}" class="song-img">
+                                <div class="song-info">
+                                    <span class="song-title">${songData.title}</span>
+                                    <span class="song-artist">${songData.artist}</span>
+                                </div>
+                                <button class="play-btn" ${!song.preview ? 'disabled' : ''}>▶</button>
+                                <button class="add-btn">+</button>
+                            `;
+
+                songElement.addEventListener('dragstart', handleDragStart);
+                songElement.addEventListener('dragend', handleDragEnd);
+                songElement.querySelector('.play-btn').addEventListener('click', handlePlayPreview);
+                songElement.querySelector('.add-btn').addEventListener('click', () => addSongToTopTen(songData));
+                songPool.appendChild(songElement);
+            });
+        };
+
+        /* Add song to the top ten list and check if its full */
+
+        function addSongToTopTen(songData) {
+            if (topTenList.querySelector(`[data-song-id="${songData.songId}"]`)) {
+                showMessage("This song is already in your list!");
+                return;
+            }
+            if (topTenList.children.length >= 11) {
+                showMessage("Your list is full!");
+                return;
+            }
+
+            const topSongElement = createTopTenElement(songData);
+            topTenList.appendChild(topSongElement);
+            updateTopTenList();
+        }
+
+        function createTopTenElement(songData) {
+            const topSongElement = document.createElement('div');
+            topSongElement.className = 'top-song';
+            topSongElement.draggable = true;
+
+            Object.keys(songData).forEach(key => {
+                topSongElement.dataset[key] = songData[key];
+            });
+
+            topSongElement.innerHTML = `
+                            <span class="rank"></span>
+                            <img src="${songData.imageUrl}" alt="Album art" class="song-img">
+                            <div class="song-info">
+                                <span class="song-title">${songData.title}</span>
+                                <span class="song-artist">${songData.artist}</span>
+                            </div>
+                            <button class="remove-btn">-</button>
+                        `;
+
+            topSongElement.addEventListener('dragstart', handleDragStart);
+            topSongElement.addEventListener('dragend', handleDragEnd);
+
+            topSongElement.querySelector('.remove-btn').addEventListener('click', (e) => {
+                e.currentTarget.parentElement.remove();
+                updateTopTenList();
+            });
+
+            return topSongElement;
+        }
+
+        /* Play song if its available */
+
+        function handlePlayPreview(e) {
+            e.stopPropagation();
+            const button = e.currentTarget;
+            const songElement = button.closest('.song');
+            const previewUrl = songElement.dataset.previewUrl;
+
+            if (!previewUrl) return;
+
+            if (currentPlayButton === button && !audioPlayer.paused) {
+                audioPlayer.pause();
+                return;
+            }
+
+            if (currentPlayButton && currentPlayButton !== button) {
+                currentPlayButton.innerHTML = '▶';
+                currentPlayButton.classList.remove('playing');
+            }
+
+            currentPlayButton = button;
+
+            if (audioPlayer.src !== previewUrl) {
+                audioPlayer.src = previewUrl;
+            }
+
+            audioPlayer.play().catch(err => {
+                console.error("Playback failed:", err);
+                showMessage("Browser prevented audio from playing.");
+                if (currentPlayButton) {
+                    currentPlayButton.innerHTML = '▶';
+                    currentPlayButton.classList.remove('playing');
+                    currentPlayButton = null;
+                }
+            });
+        }
+
+        audioPlayer.addEventListener('play', () => {
+            if (currentPlayButton) {
+                currentPlayButton.innerHTML = '&#10074;&#10074;';
+                currentPlayButton.classList.add('playing');
+            }
+        });
+
+        audioPlayer.addEventListener('pause', () => {
+            if (currentPlayButton) {
+                currentPlayButton.innerHTML = '▶';
+                currentPlayButton.classList.remove('playing');
+            }
+        });
+
+        audioPlayer.addEventListener('ended', () => {
+            if (currentPlayButton) {
+                currentPlayButton.innerHTML = '▶';
+                currentPlayButton.classList.remove('playing');
+            }
+            currentPlayButton = null;
+        });
+
+        const updateTopTenList = () => {
+            const existingSongs = Array.from(topTenList.querySelectorAll('.top-song'));
+            topTenList.innerHTML = '<h2>Your Top 10</h2>';
+            existingSongs.forEach((songElement, index) => {
+                const rank = index + 1;
+                songElement.querySelector('.rank').textContent = `${rank}.`;
+                topTenList.appendChild(songElement);
+            });
+        };
+
+        const showMessage = (text) => {
+            const messageBox = document.getElementById('message-box');
+            messageBox.textContent = text;
+            messageBox.style.display = 'block';
+            setTimeout(() => { messageBox.style.display = 'none'; }, 3000);
+        };
+
+        /* Drag songs to the list if possible */
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.top-song:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        function handleDragStart(e) {
+            e.dataTransfer.setData('application/json', JSON.stringify(e.currentTarget.dataset));
+            setTimeout(() => e.currentTarget.classList.add('dragging'), 0);
+            if (e.currentTarget.classList.contains('top-song')) {
+                removeZone.classList.add('visible');
+            }
+        }
+
+        function handleDragEnd(e) {
+            e.currentTarget.classList.remove('dragging');
+            removeZone.classList.remove('visible');
+            removeZone.classList.remove('drag-over-remove');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            topTenList.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            topTenList.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            topTenList.classList.remove('drag-over');
+            const songData = JSON.parse(e.dataTransfer.getData('application/json'));
+            const afterElement = getDragAfterElement(topTenList, e.clientY);
+            const existingElement = topTenList.querySelector(`[data-song-id="${songData.songId}"]`);
+
+            const songElementToDrop = existingElement || createTopTenElement(songData);
+
+            if (!existingElement && topTenList.children.length >= 11) {
+                showMessage("Your list is full!");
+                return;
+            }
+
+            if (afterElement == null) {
+                topTenList.appendChild(songElementToDrop);
+            } else {
+                topTenList.insertBefore(songElementToDrop, afterElement);
+            }
+            updateTopTenList();
+        }
+
+        function handleDragOverRemove(e) {
+            e.preventDefault();
+            removeZone.classList.add('drag-over-remove');
+        }
+
+        function handleDragLeaveRemove(e) {
+            removeZone.classList.remove('drag-over-remove');
+        }
+
+        function handleDropOnRemove(e) {
+            e.preventDefault();
+            const songData = JSON.parse(e.dataTransfer.getData('application/json'));
+            const elementToRemove = topTenList.querySelector(`[data-song-id="${songData.songId}"]`);
+            if (elementToRemove) {
+                elementToRemove.remove();
+                updateTopTenList();
+                showMessage(`"${songData.title}" removed from your list.`);
+            }
+        }
+
+        playlistSelect.addEventListener('change', async (e) => {
+            const playlistId = e.target.value;
+            if (playlistId) {
+                songPool.innerHTML = '<h2>Song Pool</h2><p>Loading songs...</p>';
+                const songs = await fetchDeezerPlaylist(playlistId);
+                displaySongs(songs);
+            } else {
+                songPool.innerHTML = '<h2>Song Pool</h2><p>Select a playlist to begin.</p>';
+            }
+        });
+
+        topTenList.addEventListener('dragover', handleDragOver);
+        topTenList.addEventListener('dragleave', handleDragLeave);
+        topTenList.addEventListener('drop', handleDrop);
+        removeZone.addEventListener('dragover', handleDragOverRemove);
+        removeZone.addEventListener('dragleave', handleDragLeaveRemove);
+        removeZone.addEventListener('drop', handleDropOnRemove);
+
+        function main() {
+            Object.keys(fifaPlaylists).forEach(name => {
+                const option = document.createElement('option');
+                option.value = fifaPlaylists[name];
+                option.textContent = name;
+                playlistSelect.appendChild(option);
+            });
+        }
+
+        main();
+    </script>
+</body>
+</html>
